@@ -68,6 +68,12 @@ assert.equal((await sync('r8', 'PAUSED', 10, [], { ...off, lastSeq: 999 })).dire
 assert.ok((await run('r8')).flags.includes('OFFLINE_REZIM'));
 await db.query("update runs set status='FAILED' where run_id='r8'");
 assert.equal((await sync('r9', 'RUNNING', 10, [], { players: off.players, lastSeq: 999 })).reason, 'cizi_hrac');
+// zkouška přihlášení na webu, neznámá adresa
+const zk = async (mcName, c = code) => (await form('/test-login', { code: c, mc: mcName }, a)).text();
+assert.match(await zk('alice', '/uh login ' + code), /Zkouška prošla/);
+assert.match(await zk('Nikdo'), /není v týmu/);
+assert.match(await zk('Alice', 'spatnykod123'), /neznámý kód/);
+assert.equal((await api('/api/mc/v1/login/', { code })).status, 404);
 // profil, administrace, odchod z týmu
 const prof = await (await fetch(url + '/api/team/' + login.teamId)).json();
 assert.equal(prof.live.players[0].name, 'Alice');
