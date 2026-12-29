@@ -88,5 +88,13 @@ assert.equal(si.status, 303);
 assert.equal((await form('/leave', {}, b)).status, 303); // žádný aktivní RUN, odchod projde
 await act({ act: 'delete', team: login.teamId });
 assert.equal(await board(), undefined);
+// souběžné zakládání schématu nesmí shodit web
+const racing = createApp(async (t, p) => {
+  if (t.includes('members_name')) throw Object.assign(new Error('race'), { code: '23505', constraint: 'pg_class_relname_nsp_index' });
+  return (await db.query(t, p)).rows;
+}, { APP_SECRET: 'test' });
+const srv2 = createServer(racing).listen(0);
+assert.equal((await fetch('http://localhost:' + srv2.address().port + '/api/leaderboard')).status, 200);
+srv2.close();
 console.log('VŠECHNY TESTY PROŠLY');
 srv.close();
