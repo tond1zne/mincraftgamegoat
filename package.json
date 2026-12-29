@@ -1,0 +1,2 @@
+{"type":"module","engines":{"node":"22.x"},"scripts":{"test":"node test.mjs"},
+"dependencies":{"@neondatabase/serverless":"1.0.1"},"devDependencies":{"@electric-sql/pglite":"0.3.7"}}
