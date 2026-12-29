@@ -16,7 +16,9 @@ const a = await cookie('alice'), b = await cookie('bob');
 await form('/team', { team: 'Sobi', mc: 'Alice' }, a);
 const invite = (await db.query('select invite from teams')).rows[0].invite;
 await form('/join', { invite, mc: 'Bob' }, b);
-const code = /\/uh login ([\w-]+)/.exec(await (await form('/code', {}, a)).text())[1];
+const myCode = async c => /\/uh login ([\w-]{16})/.exec(await (await fetch(url, { headers: { cookie: c } })).text())[1];
+const code = await myCode(a);
+assert.equal(await myCode(b), code);
 assert.equal((await api('/api/mc/v1/login', { code: 'spatny', playerUuid: 'uuid-Alice' })).status, 403);
 const login = await (await api('/api/mc/v1/login', { code, playerUuid: 'uuid-Alice', serverId: 's1' })).json();
 assert.deepEqual(login.bosses, { 'minecraft:wither': 1 });
@@ -42,9 +44,16 @@ await db.query("update runs set review='approved' where run_id='r1'");
 assert.equal((await board()).best, 5000);
 assert.equal((await sync('r1', 'RUNNING', 6000)).reason, 'run_uz_skoncil');
 
-// smrt je konečná
+// smrt je konečná (přihlášení po ní ověřeno níž)
 await sync('r2', 'FAILED', 900, [ev('DEATH', 'r2', 900), ev('RUN_END', 'r2', 900, { result: 'FAILED' })]);
 assert.equal((await sync('r2', 'RUNNING', 1000)).directive, 'INVALIDATE');
+// po neúspěchu a resetu světa: stejný kód, stejné teamId, oba hráči opakovaně, i offline podle jména
+for (const [uuid, playerName, serverId] of [['uuid-Alice', 'Alice', 's1'], ['uuid-Bob', 'Bob', 's1'], ['off-b', 'bob', 'novy-server'], ['off-a', 'ALICE', 'novy-server']]) {
+  const again = await (await api('/api/mc/v1/login', { code, playerUuid: uuid, playerName, serverId })).json();
+  assert.equal(again.teamId, login.teamId);
+  assert.equal(again.token, login.token);
+}
+assert.equal(await myCode(a), code);
 // pokles času, druhý aktivní run, cizí bossové
 await sync('r3', 'RUNNING', 8000);
 assert.equal((await sync('r4', 'RUNNING', 10)).reason, 'druhy_aktivni_run');
