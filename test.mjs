@@ -83,6 +83,13 @@ assert.match(await zk('alice', '/uh login ' + code), /Zkouška prošla/);
 assert.match(await zk('Nikdo'), /není v týmu/);
 assert.match(await zk('Alice', 'spatnykod123'), /neznámý kód/);
 assert.equal((await api('/api/mc/v1/login/', { code })).status, 404);
+// smrt se přičte jen tomu, kdo dostal smrtelnou ránu
+await sync('r10', 'FAILED', 500, [ev('DAMAGE', 'r10', 500, { player: 'uuid-Alice', amount: 20, source: 'explosion.player', health: 0 }),
+  ev('DEATH', 'r10', 500, { player: 'uuid-Bob', source: 'generic' }), ev('DEATH', 'r10', 500, { player: 'uuid-Alice', source: 'explosion.player', attacker: 'minecraft:creeper' }),
+  ev('RUN_END', 'r10', 500, { result: 'FAILED', reason: 'death:Bob' })], { lastSeq: 1100 });
+const feed = (await (await fetch(url + '/api/team/' + login.teamId)).json()).big.map(e => e.text).join(' | ');
+assert.match(feed, /Alice zemřel: výbuch, který někdo způsobil \(creeper\)/);
+assert.doesNotMatch(feed, /Bob zemřel/);
 // profil, administrace, odchod z týmu
 const prof = await (await fetch(url + '/api/team/' + login.teamId)).json();
 assert.equal(prof.live.players[0].name, 'Alice');
