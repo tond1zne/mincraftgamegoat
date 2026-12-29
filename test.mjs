@@ -60,6 +60,14 @@ assert.deepEqual((await run('r7')).flags.sort(), ['nizke_tps', 'vice_nez_2_pady'
 assert.equal((await sync('r7', 'RUNNING', 100001, [], { lastSeq: 1 })).reason, 'vracena_zaloha_seq');
 assert.equal((await api('/api/mc/v1/sync', { teamId: login.teamId }, 'x')).status, 401);
 assert.match(await (await fetch(url)).text(), /Žebříček/);
+// offline režim: jiné UUID, párování podle jména, označení v adminu
+assert.equal((await api('/api/mc/v1/login', { code, playerUuid: 'off-1', playerName: 'aLiCe', serverId: 's1' })).status, 200);
+assert.equal((await api('/api/mc/v1/login', { code, playerUuid: 'off-2', playerName: 'Cizinec', serverId: 's1' })).status, 403);
+const off = { onlineMode: false, players: [{ uuid: 'off-1', name: 'ALICE' }] };
+assert.equal((await sync('r8', 'PAUSED', 10, [], { ...off, lastSeq: 999 })).directive, 'CONTINUE');
+assert.ok((await run('r8')).flags.includes('OFFLINE_REZIM'));
+await db.query("update runs set status='FAILED' where run_id='r8'");
+assert.equal((await sync('r9', 'RUNNING', 10, [], { players: off.players, lastSeq: 999 })).reason, 'cizi_hrac');
 // profil, administrace, odchod z týmu
 const prof = await (await fetch(url + '/api/team/' + login.teamId)).json();
 assert.equal(prof.live.players[0].name, 'Alice');
